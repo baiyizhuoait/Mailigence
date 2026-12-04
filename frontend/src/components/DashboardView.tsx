@@ -6,6 +6,7 @@ import { EmailDetailPanel } from "./EmailDetailPanel";
 import { useI18n } from "../i18n";
 import {
   PLATFORM_LABEL,
+  type AdvisorConfig,
   type DashboardSummary,
   type ScheduleResult,
   type UnifiedEmail,
@@ -99,19 +100,29 @@ export function DashboardView() {
     }
   }, []);
 
-  // Fetch the AI advisor board (brief + schedule merged).
-  const fetchSchedule = useCallback(async () => {
+  // Fetch the AI advisor board (brief + schedule merged). `refresh` asks the
+  // server to recompute instead of returning the stale snapshot it just served.
+  const fetchSchedule = useCallback(async (refresh = false): Promise<void> => {
     const done = bootStep("schedule");
     try {
-      const sc = await api.getDashboardSchedule(scheduleFp.current ?? undefined);
+      const sc = await api.getDashboardSchedule(
+        scheduleFp.current ?? undefined,
+        refresh,
+      );
+      // A stale board is still worth painting immediately: the recompute takes
+      // seconds, and an older brief beats a blank advisor card on first load.
+      if (!sc.unchanged || sc.stale) setSchedule(sc);
       scheduleFp.current = sc.fingerprint ?? scheduleFp.current;
-      if (!sc.unchanged) setSchedule(sc);
       done("ok", sc.unchanged ? "cached" : "ai");
+      if (sc.stale && !refresh) {
+        // Second leg of stale-while-revalidate.
+        fetchSchedule(true).catch(() => {});
+      }
     } catch (e) {
       done("fail");
-      throw e;
+      if (!refresh) throw e;
     } finally {
-      setScheduleLoading(false);
+      if (!refresh) setScheduleLoading(false);
     }
   }, []);
 
@@ -286,6 +297,30 @@ export function DashboardView() {
     ?.map((q) => ({ ...q, email: emailMap.get(q.email_id) }))
     .filter((q) => q.email) ?? [];
 
+  // The advisor scope drives both the brief and the header numbers.
+  const activeScope: AdvisorConfig | undefined = schedule?.scope ?? summary?.scope;
+  const scopeRange = (s: AdvisorConfig) =>
+    `${t("dash.scopeDays", { days: s.window_days })} · ${t(
+      s.scope === "important"
+        ? "dash.scopeImportant"
+        : s.scope === "unread"
+          ? "dash.scopeUnread"
+          : "dash.scopeAll",
+    )}`;
+
+  // "Based on last 3 days · 18 emails" / "refreshing…" under the advisor title.
+  const scopeOfSchedule = schedule?.scope ?? activeScope;
+  const analyzedLabel = schedule
+    ? schedule.stale
+      ? t("dash.staleHint")
+      : scopeOfSchedule
+        ? t("dash.analyzed", {
+            range: scopeRange(scopeOfSchedule),
+            n: schedule.analyzed_count ?? 0,
+          })
+        : ""
+    : "";
+
   if (loading) {
     return <div className="loading">{t("misc.loading")}</div>;
   }
@@ -300,22 +335,59 @@ export function DashboardView() {
 
   return (
     <div className="dashboard-view">
+      {/* Which mail the numbers below are counted over */}
+      {activeScope && (
+        <div className="dash-scope-row">
+          <span className="dash-scope-badge">
+            {t("dash.scopeLabel", { range: scopeRange(activeScope) })}
+          </span>
+        </div>
+      )}
+
       {/* Stats row — full width on top */}
       <div className="dash-stats-row">
         <div className={`dash-stat-card ${summary?.urgent_count ? "urgent" : ""}`}>
-          <div className="dash-stat-num">{summary?.urgent_count ?? 0}</div>
+          <div className="dash-stat-num">
+            {summary?.urgent_count ?? 0}
+            {summary && summary.global_urgent_count !== summary.urgent_count && (
+              <span className="dash-stat-global">
+                {t("dash.globalCount", { n: summary.global_urgent_count })}
+              </span>
+            )}
+          </div>
           <div className="dash-stat-label">{t("dash.urgent")}</div>
         </div>
         <div className="dash-stat-card">
-          <div className="dash-stat-num">{summary?.pending_count ?? 0}</div>
+          <div className="dash-stat-num">
+            {summary?.pending_count ?? 0}
+            {summary && summary.global_pending_count !== summary.pending_count && (
+              <span className="dash-stat-global">
+                {t("dash.globalCount", { n: summary.global_pending_count })}
+              </span>
+            )}
+          </div>
           <div className="dash-stat-label">{t("dash.pending")}</div>
         </div>
         <div className="dash-stat-card">
-          <div className="dash-stat-num">{summary?.unread_count ?? 0}</div>
+          <div className="dash-stat-num">
+            {summary?.unread_count ?? 0}
+            {summary && summary.global_unread_count !== summary.unread_count && (
+              <span className="dash-stat-global">
+                {t("dash.globalCount", { n: summary.global_unread_count })}
+              </span>
+            )}
+          </div>
           <div className="dash-stat-label">{t("dash.unread")}</div>
         </div>
         <div className="dash-stat-card">
-          <div className="dash-stat-num">{summary?.today_count ?? 0}</div>
+          <div className="dash-stat-num">
+            {summary?.today_count ?? 0}
+            {summary && summary.global_today_count !== summary.today_count && (
+              <span className="dash-stat-global">
+                {t("dash.globalCount", { n: summary.global_today_count })}
+              </span>
+            )}
+          </div>
           <div className="dash-stat-label">{t("dash.today")}</div>
         </div>
         <div className="dash-stat-card saved" title={t("dash.savedHint")}>
@@ -413,6 +485,11 @@ export function DashboardView() {
                   {schedule.source === "ai" ? "AI" : "Rules"}
                 </span>
               </div>
+              {analyzedLabel && (
+                <div className={`dash-advisor-scope${schedule.stale ? " stale" : ""}`}>
+                  {analyzedLabel}
+                </div>
+              )}
               <div className="dash-advisor-board">
                 {/* Block 1 — text summary; keeps its natural height first. */}
                 <section className="dash-advisor-block block-brief">

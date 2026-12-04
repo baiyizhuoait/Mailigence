@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -18,6 +18,11 @@ from app.models.email import MailDirection, UnifiedEmail
 from app.models.email_account import EmailAccount
 from app.schemas.email import EmailOut
 from app.services import mail_sync
+from app.services.advisor_config import (
+    advisor_conditions,
+    global_conditions,
+    load_advisor_config,
+)
 from app.services.schedule_analyzer import (
     analyze_schedule,
     auto_handle_emails,
@@ -74,32 +79,34 @@ async def dashboard_pending(
     account_id: Optional[int] = None,
     db: AsyncSession = Depends(get_db),
 ) -> list[UnifiedEmail]:
-    """Return unhandled recent-window emails (incl. notice) by priority.
+    """Return the emails the advisor is working on, in ranked order.
 
-    Widened from reply/review to the same window as the AI advisor so every
-    priority-queue suggestion resolves to a displayable email in the UI.
+    Uses exactly the same scope + ranking as ``/schedule`` and the header
+    counters, so every priority-queue suggestion resolves to a listed email.
     """
     # Pure read: replied mail is handled at the source (app send / sent-folder
     # sync set handled_at), so no write transaction runs on this polled path.
-    emails = await get_schedule_candidates(db, limit=30)
-    if account_id is not None:
-        emails = [e for e in emails if e.account_id == account_id]
-    return emails
+    advisor = (await load_advisor_config(db)).with_account(account_id)
+    return await get_schedule_candidates(db, advisor)
 
 
 @router.get("/schedule")
 async def dashboard_schedule(
     account_id: Optional[int] = None,
     fp: Optional[str] = None,
+    refresh: int = 0,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
-    """AI-analyzed schedule & priority queue for recent window emails.
+    """AI-analyzed schedule & priority queue for the user's advisor scope.
 
-    Clients pass back the ``fingerprint`` they last rendered (``fp``).
-    When the analysis window hasn't changed since, the server answers
-    from cache without calling the LLM — refresh stays instant & free.
+    Clients pass back the ``fingerprint`` they last rendered (``fp``). When the
+    analysed window hasn't changed since, the server answers from cache without
+    calling the LLM. A cached board that no longer matches the current state is
+    returned with ``stale: true`` instead of blocking on the model; the client
+    then calls again with ``refresh=1`` to trigger the recompute.
     """
-    result = await analyze_schedule(db, account_id, client_fp=fp)
+    advisor = (await load_advisor_config(db)).with_account(account_id)
+    result = await analyze_schedule(db, advisor, client_fp=fp, force=bool(refresh))
     return {
         "schedule_items": result.schedule_items,
         "priority_queue": result.priority_queue,
@@ -107,6 +114,9 @@ async def dashboard_schedule(
         "source": result.source,
         "fingerprint": result.fingerprint,
         "unchanged": bool(fp is not None and fp == result.fingerprint),
+        "stale": result.stale,
+        "analyzed_count": result.analyzed_count,
+        "scope": advisor.public(),
     }
 
 
@@ -146,43 +156,57 @@ async def dashboard_summary(
 ) -> dict[str, Any]:
     """Quick stats for the dashboard header — designed for frequent polling.
 
-    All counts exclude handled emails (handled_at IS NULL).
+    The headline numbers follow the user's advisor scope (window / importance /
+    unread / categories / accounts) so the cards agree with the list below
+    them. The unscoped backlog is returned next to them (``global_*``) so the
+    UI can show it in parentheses. All counts exclude handled and archived mail.
     """
-    base_cond = (
-        UnifiedEmail.direction == MailDirection.INBOX,
-        UnifiedEmail.handled_at.is_(None),
-        UnifiedEmail.is_advertisement.is_(False)
-        | (UnifiedEmail.is_advertisement.is_(None)),
-    )
+    advisor = (await load_advisor_config(db)).with_account(account_id)
+    scoped = and_(*advisor_conditions(advisor))
+    base_cond = tuple(global_conditions())
     if account_id is not None:
         base_cond = base_cond + (UnifiedEmail.account_id == account_id,)
 
-    # Conditional aggregates keep the polled header to two round-trips (one for
-    # the pending-mail counters, one for today's handled count) instead of six.
+    # Conditional aggregates keep the polled header to one round-trip for the
+    # pending-mail counters (scoped + global in the same scan) instead of two.
     # The dashboard polls this endpoint every 10s.
     today_start = datetime.now(timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
     actionable = UnifiedEmail.suggested_action.in_(["reply", "review"])
+    urgent = UnifiedEmail.priority_score >= 70
     row = (
         await db.execute(
             select(
                 func.count(UnifiedEmail.id)
-                .filter(actionable)
+                .filter(scoped, actionable)
                 .label("pending_count"),
                 func.count(UnifiedEmail.id)
-                .filter(actionable, UnifiedEmail.priority_score >= 70)
+                .filter(actionable)
+                .label("global_pending_count"),
+                func.count(UnifiedEmail.id)
+                .filter(scoped, actionable, urgent)
                 .label("urgent_count"),
                 func.count(UnifiedEmail.id)
-                .filter(UnifiedEmail.is_read.is_(False))
+                .filter(actionable, urgent)
+                .label("global_urgent_count"),
+                func.count(UnifiedEmail.id)
+                .filter(scoped, UnifiedEmail.is_read.is_(False))
                 .label("unread_count"),
+                func.count(UnifiedEmail.id)
+                .filter(UnifiedEmail.is_read.is_(False))
+                .label("global_unread_count"),
                 func.max(UnifiedEmail.received_at).label("last_mail_at"),
                 func.count(UnifiedEmail.id)
-                .filter(UnifiedEmail.received_at >= today_start)
+                .filter(scoped, UnifiedEmail.received_at >= today_start)
                 .label("today_count"),
+                func.count(UnifiedEmail.id)
+                .filter(UnifiedEmail.received_at >= today_start)
+                .label("global_today_count"),
                 # Mails the pipeline already sorted today (the "time saved"
                 # input). Handled mail is excluded by base_cond, so it is
-                # counted separately below.
+                # counted separately below. Kept global on purpose: it measures
+                # pipeline work, not the advisor's reading scope.
                 func.count(UnifiedEmail.id)
                 .filter(UnifiedEmail.analyzed_at >= today_start)
                 .label("classified_today"),
@@ -255,6 +279,12 @@ async def dashboard_summary(
         "urgent_count": row.urgent_count,
         "unread_count": row.unread_count,
         "today_count": row.today_count,
+        # Same numbers without the advisor scope — shown as "（全部 N）".
+        "global_pending_count": row.global_pending_count,
+        "global_urgent_count": row.global_urgent_count,
+        "global_unread_count": row.global_unread_count,
+        "global_today_count": row.global_today_count,
+        "scope": advisor.public(),
         "last_mail_at": row.last_mail_at.isoformat() if row.last_mail_at else None,
         "classified_today": row.classified_today,
         "handled_today": handled_today,

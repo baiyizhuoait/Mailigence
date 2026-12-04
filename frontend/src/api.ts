@@ -1,5 +1,7 @@
 import type {
   AdStats,
+  AdvisorConfig,
+  AdvisorConfigState,
   AiMemory,
   AiSettings,
   AiSettingsInput,
@@ -371,10 +373,16 @@ export const api = {
   getDashboardSummary: () =>
     request<DashboardSummary>("/dashboard/summary"),
 
-  getDashboardSchedule: (fp?: string) =>
-    request<ScheduleResult>(
-      `/dashboard/schedule${fp ? `?fp=${encodeURIComponent(fp)}` : ""}`,
-    ),
+  // `refresh` forces a fresh analysis when the server handed back a stale board.
+  getDashboardSchedule: (fp?: string, refresh = false) => {
+    const qs = new URLSearchParams();
+    if (fp) qs.set("fp", fp);
+    if (refresh) qs.set("refresh", "1");
+    const query = qs.toString();
+    return request<ScheduleResult>(
+      `/dashboard/schedule${query ? `?${query}` : ""}`,
+    );
+  },
 
   getDashboardPending: () =>
     request<UnifiedEmail[]>("/dashboard/pending"),
@@ -404,6 +412,17 @@ export const api = {
 
   updateAiSettings: (payload: AiSettingsInput) =>
     request<AiSettings>("/settings", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+
+  // ---- AI advisor scope (which mail feeds the dashboard advisor) ----
+
+  getAdvisorSettings: () =>
+    request<AdvisorConfigState>("/settings/advisor"),
+
+  updateAdvisorSettings: (payload: AdvisorConfig) =>
+    request<AdvisorConfigState>("/settings/advisor", {
       method: "PUT",
       body: JSON.stringify(payload),
     }),

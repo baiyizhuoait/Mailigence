@@ -112,6 +112,11 @@ async def init_db() -> None:
             "ALTER TABLE app_settings "
             "ADD COLUMN IF NOT EXISTS ai_embedding_model VARCHAR(120)"
         )
+        # AI advisor scope (JSON blob: window/scope/categories/accounts/budget).
+        await conn.exec_driver_sql(
+            "ALTER TABLE app_settings "
+            "ADD COLUMN IF NOT EXISTS advisor_config TEXT"
+        )
         # Per-profile manual Ollama context window (0 = auto-probe / default).
         await conn.exec_driver_sql(
             "ALTER TABLE ai_provider_profiles "

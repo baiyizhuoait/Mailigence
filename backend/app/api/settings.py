@@ -18,12 +18,20 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
 from app.models.ai_provider_profile import AIProviderProfile
+from app.models.email import UnifiedEmail
 from app.services import ai_config, capability_probe, context_probe, crypto
+from app.services.advisor_config import (
+    VALID_SCOPES,
+    advisor_conditions,
+    load_advisor_config,
+    save_advisor_config,
+)
 from app.services.ai_config import load_ai_config, save_global_ai_settings
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -38,6 +46,31 @@ class AiSettingsIn(BaseModel):
     # Global behavior toggles only — provider connection is per-profile now.
     analysis_mode: str = Field(default="auto")
     embedding_model: str = Field(default="")
+
+
+class AdvisorConfigIn(BaseModel):
+    """Which mail the dashboard advisor reads (shared by stats and the LLM)."""
+
+    window_days: int = Field(default=3, ge=1, le=30)
+    scope: str = Field(default="all")
+    categories: list[str] = Field(default_factory=list)
+    account_ids: list[int] = Field(default_factory=list)
+    max_emails: int = Field(default=30, ge=5, le=100)
+
+
+class AdvisorConfigOut(AdvisorConfigIn):
+    # How many mails the current filter matches right now ("将分析 N 封").
+    matched_count: int = 0
+
+
+async def _advisor_payload(db: AsyncSession) -> dict:
+    cfg = await load_advisor_config(db)
+    matched = (
+        await db.execute(
+            select(func.count(UnifiedEmail.id)).where(*advisor_conditions(cfg))
+        )
+    ).scalar_one()
+    return {**cfg.public(), "matched_count": int(matched)}
 
 
 class AiSettingsOut(BaseModel):
@@ -59,6 +92,8 @@ class AiSettingsOut(BaseModel):
     # Semantic-search embedding config (UI shows it greyed out when disabled).
     embedding_model: str
     embedding_enabled: bool
+    # Advisor scope + current match count.
+    advisor: AdvisorConfigOut
 
 
 @router.get("", response_model=AiSettingsOut)
@@ -79,7 +114,31 @@ async def get_ai_settings(db: AsyncSession = Depends(get_db)) -> AiSettingsOut:
         env_key_configured=bool(env_key),
         embedding_model=cfg.embedding_model,
         embedding_enabled=cfg.embedding_enabled,
+        advisor=await _advisor_payload(db),
     )
+
+
+@router.get("/advisor", response_model=AdvisorConfigOut)
+async def get_advisor_settings(db: AsyncSession = Depends(get_db)) -> dict:
+    """Current advisor scope plus how many mails it matches right now."""
+    return await _advisor_payload(db)
+
+
+@router.put("/advisor", response_model=AdvisorConfigOut)
+async def update_advisor_settings(
+    payload: AdvisorConfigIn, db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Save the advisor scope.
+
+    The cache is deliberately *not* cleared: the scope hash is part of the
+    analysis fingerprint, so the old board is now "stale" and gets served
+    instantly (then re-analysed in the background) instead of making the next
+    dashboard load wait on the model.
+    """
+    if payload.scope not in VALID_SCOPES:
+        raise HTTPException(status_code=422, detail="Invalid advisor scope")
+    await save_advisor_config(db, payload.model_dump())
+    return await _advisor_payload(db)
 
 
 @router.put("", response_model=AiSettingsOut)

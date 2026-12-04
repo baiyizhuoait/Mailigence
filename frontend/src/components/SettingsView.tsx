@@ -9,6 +9,7 @@ import {
   type ThemeMode,
 } from "../i18n";
 import type {
+  AdvisorConfigState,
   AiMemory,
   AiSettings,
   AnalysisMode,
@@ -123,6 +124,13 @@ export function SettingsView() {
   const [memBusy, setMemBusy] = useState(false);
   const [memMsg, setMemMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // ---- AI advisor scope state (dashboard brief + header counters) ----
+  const [advisor, setAdvisor] = useState<AdvisorConfigState | null>(null);
+  const [advisorBusy, setAdvisorBusy] = useState(false);
+  const [advisorMsg, setAdvisorMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Demo instances are read-only (the backend rejects writes under /api/settings).
+  const [demoMode, setDemoMode] = useState(false);
+
   const loadCategories = useCallback(async () => {
     try {
       setCategories(await api.listCategories());
@@ -175,6 +183,69 @@ export function SettingsView() {
   useEffect(() => {
     loadAccounts();
   }, [loadAccounts]);
+
+  // Load the advisor scope (shared by the dashboard brief and its counters).
+  const loadAdvisor = useCallback(async () => {
+    try {
+      setAdvisor(await api.getAdvisorSettings());
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    loadAdvisor();
+    api
+      .getDemoStatus()
+      .then((s) => setDemoMode(s.demo_mode))
+      .catch(() => setDemoMode(false));
+  }, [loadAdvisor]);
+
+  async function saveAdvisor() {
+    if (!advisor) return;
+    setAdvisorBusy(true);
+    setAdvisorMsg(null);
+    try {
+      const saved = await api.updateAdvisorSettings({
+        window_days: advisor.window_days,
+        scope: advisor.scope,
+        categories: advisor.categories,
+        account_ids: advisor.account_ids,
+        max_emails: advisor.max_emails,
+      });
+      setAdvisor(saved);
+      setAdvisorMsg({ ok: true, text: t("settings.advisor.saved") });
+    } catch (e) {
+      setAdvisorMsg({
+        ok: false,
+        text: `${t("settings.advisor.saveFailed")}${e instanceof Error ? e.message : String(e)}`,
+      });
+    } finally {
+      setAdvisorBusy(false);
+    }
+  }
+
+  function toggleAdvisorCategory(value: string) {
+    if (!advisor) return;
+    const has = advisor.categories.includes(value);
+    setAdvisor({
+      ...advisor,
+      categories: has
+        ? advisor.categories.filter((v) => v !== value)
+        : [...advisor.categories, value],
+    });
+  }
+
+  function toggleAdvisorAccount(value: number) {
+    if (!advisor) return;
+    const has = advisor.account_ids.includes(value);
+    setAdvisor({
+      ...advisor,
+      account_ids: has
+        ? advisor.account_ids.filter((v) => v !== value)
+        : [...advisor.account_ids, value],
+    });
+  }
 
   // Load AI memory entries.
   const loadMemories = useCallback(async () => {
@@ -968,6 +1039,168 @@ export function SettingsView() {
               </ul>
             )}
           </div>
+        )}
+      </section>
+
+      {/* AI advisor scope — which mail feeds the brief and the header numbers */}
+      <section className="settings-section">
+        <h3 className="settings-section-title">{t("settings.advisor")}</h3>
+        <div className="settings-row">
+          <span className="settings-label" />
+          <div className="settings-field-group">
+            <span className="settings-hint">{t("settings.advisor.sub")}</span>
+            {demoMode && (
+              <span className="settings-hint"> · {t("settings.advisor.demoReadonly")}</span>
+            )}
+          </div>
+        </div>
+
+        {!advisor ? (
+          <div className="settings-row">
+            <span className="settings-label" />
+            <span className="settings-hint">{t("action.loading")}</span>
+          </div>
+        ) : (
+          <>
+            {/* Time window */}
+            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+              <span className="settings-label">{t("settings.advisor.window")}</span>
+              <div className="settings-field-group">
+                <div className="advisor-chips">
+                  {[1, 3, 7].map((days) => (
+                    <button
+                      key={days}
+                      className={`btn small ${advisor.window_days === days ? "primary-soft" : "ghost"}`}
+                      onClick={() => setAdvisor({ ...advisor, window_days: days })}
+                      disabled={demoMode}
+                    >
+                      {t("settings.advisor.days", { n: days })}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Scope */}
+            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+              <span className="settings-label">{t("settings.advisor.scope")}</span>
+              <div className="settings-field-group">
+                <div className="advisor-chips">
+                  {(["all", "important", "unread"] as const).map((scope) => (
+                    <button
+                      key={scope}
+                      className={`btn small ${advisor.scope === scope ? "primary-soft" : "ghost"}`}
+                      onClick={() => setAdvisor({ ...advisor, scope })}
+                      disabled={demoMode}
+                    >
+                      {t(`settings.advisor.scope.${scope}`)}
+                    </button>
+                  ))}
+                </div>
+                <span className="settings-hint">
+                  {t(`settings.advisor.scope.${advisor.scope}Hint`)}
+                </span>
+              </div>
+            </div>
+
+            {/* Categories (empty = all) */}
+            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+              <span className="settings-label">{t("settings.advisor.categories")}</span>
+              <div className="settings-field-group">
+                <div className="advisor-chips">
+                  <button
+                    className={`btn small ${advisor.categories.length === 0 ? "primary-soft" : "ghost"}`}
+                    onClick={() => setAdvisor({ ...advisor, categories: [] })}
+                    disabled={demoMode}
+                  >
+                    {t("settings.advisor.allCategories")}
+                  </button>
+                  {categories.map((c) => (
+                    <button
+                      key={c.name}
+                      className={`btn small ${advisor.categories.includes(c.name) ? "primary-soft" : "ghost"}`}
+                      onClick={() => toggleAdvisorCategory(c.name)}
+                      disabled={demoMode}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Mailboxes (empty = all) */}
+            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+              <span className="settings-label">{t("settings.advisor.accounts")}</span>
+              <div className="settings-field-group">
+                <div className="advisor-chips">
+                  <button
+                    className={`btn small ${advisor.account_ids.length === 0 ? "primary-soft" : "ghost"}`}
+                    onClick={() => setAdvisor({ ...advisor, account_ids: [] })}
+                    disabled={demoMode}
+                  >
+                    {t("settings.advisor.allAccounts")}
+                  </button>
+                  {accounts.map((a) => (
+                    <button
+                      key={a.id}
+                      className={`btn small ${advisor.account_ids.includes(a.id) ? "primary-soft" : "ghost"}`}
+                      onClick={() => toggleAdvisorAccount(a.id)}
+                      disabled={demoMode}
+                      title={a.email}
+                    >
+                      {a.email}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Per-analysis budget */}
+            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+              <span className="settings-label">{t("settings.advisor.maxEmails")}</span>
+              <div className="settings-field-group">
+                <input
+                  className="settings-input mono"
+                  type="number"
+                  min={5}
+                  max={100}
+                  step={5}
+                  style={{ width: 96 }}
+                  value={advisor.max_emails}
+                  onChange={(e) =>
+                    setAdvisor({
+                      ...advisor,
+                      max_emails: Math.min(100, Math.max(5, Number(e.target.value) || 5)),
+                    })
+                  }
+                  disabled={demoMode}
+                />
+                <span className="settings-hint">{t("settings.advisor.maxEmailsHint")}</span>
+              </div>
+            </div>
+
+            <div className="settings-row">
+              <span className="settings-label" />
+              <div className="settings-field-group">
+                <button
+                  className="btn primary"
+                  onClick={saveAdvisor}
+                  disabled={advisorBusy || demoMode}
+                >
+                  {advisorBusy ? "…" : t("settings.advisor.save")}
+                </button>
+                <span className="settings-hint">
+                  {t("settings.advisor.preview", { n: advisor.matched_count })}
+                </span>
+                {advisorMsg && (
+                  <span className={`sync-result ${advisorMsg.ok ? "" : "error"}`}>
+                    {advisorMsg.text}
+                  </span>
+                )}
+              </div>
+            </div>
+          </>
         )}
       </section>
 

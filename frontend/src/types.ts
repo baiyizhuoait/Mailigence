@@ -251,11 +251,37 @@ export interface IdleStatus {
 
 // ---------------- Dashboard ----------------
 
+// ---------------- AI advisor scope ----------------
+
+/** Which mail the dashboard advisor reads (shared by the stats and the LLM). */
+export interface AdvisorConfig {
+  window_days: number;
+  scope: "all" | "important" | "unread";
+  /** Category keys; empty = every category. */
+  categories: string[];
+  /** Mailbox ids; empty = every connected account. */
+  account_ids: number[];
+  /** Per-analysis budget (5–100). */
+  max_emails: number;
+}
+
+export interface AdvisorConfigState extends AdvisorConfig {
+  /** How many mails the current filter matches right now. */
+  matched_count: number;
+}
+
 export interface DashboardSummary {
   pending_count: number;
   urgent_count: number;
   unread_count: number;
   today_count: number;
+  /** Same counters without the advisor scope ("（全部 N）" in the UI). */
+  global_pending_count: number;
+  global_urgent_count: number;
+  global_unread_count: number;
+  global_today_count: number;
+  /** The scope those numbers were computed with. */
+  scope: AdvisorConfig;
   last_mail_at: string | null;
   /** Mails the pipeline classified today (input of the "time saved" card). */
   classified_today: number;
@@ -357,6 +383,12 @@ export interface ScheduleResult {
   fingerprint?: string;
   /** True when the server confirmed nothing changed for the given fp. */
   unchanged?: boolean;
+  /** How many mails this brief was built from. */
+  analyzed_count?: number;
+  /** Served from an older snapshot — the client should re-request with refresh. */
+  stale?: boolean;
+  /** The scope this brief was built with. */
+  scope?: AdvisorConfig;
 }
 
 // ---- AI settings (settings page) ----
@@ -380,6 +412,8 @@ export interface AiSettings {
   // Semantic-search (embedding) config.
   embedding_model: string;
   embedding_enabled: boolean;
+  // Which mail the dashboard advisor reads + current match count.
+  advisor: AdvisorConfigState;
 }
 
 export interface AiSettingsInput {

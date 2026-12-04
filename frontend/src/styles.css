@@ -2982,6 +2982,21 @@ button {
   line-height: 1.5;
 }
 
+/* AI advisor scope: multi-select chip rows */
+.advisor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.advisor-chips .btn {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Category management */
 
 .cat-add-group {
@@ -3550,6 +3565,40 @@ button {
   color: var(--text-dim);
   margin-top: 4px;
   font-weight: 500;
+}
+
+/* Header numbers are scoped by the advisor settings; the badge names the scope
+   and the parenthetical ("of N") keeps the unscoped backlog visible. */
+.dash-scope-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.dash-scope-badge {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.dash-stat-global {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-faint);
+  margin-left: 6px;
+}
+
+.dash-advisor-scope {
+  font-size: 11.5px;
+  color: var(--text-faint);
+  margin-top: 6px;
+}
+
+.dash-advisor-scope.stale {
+  color: var(--accent);
 }
 
 .dash-refresh-btn {
