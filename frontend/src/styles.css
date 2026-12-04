@@ -3485,6 +3485,10 @@ button {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+  min-height: 0;
+  /* One scrollbar for the whole column. Nested scroll boxes made each block
+     ~80px tall, so a single row could not even be seen in full. */
+  overflow-y: auto;
 }
 
 .dash-right {
@@ -3819,26 +3823,23 @@ button {
   color: var(--text-dim);
 }
 
-/* Merged AI advisor card (brief + actions + schedule in one board) */
+/* Merged AI advisor card (brief + actions + schedule in one board).
+   The card is content-sized (grows, never shrinks below its content) and the
+   column scrolls, so blocks are never squeezed into per-block scroll boxes. */
 .dash-advisor-card {
-  flex: 1;
+  flex: 1 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-/* Card body: three independently-sized blocks. The text summary keeps its
-   natural height (priority); the two lists share whatever vertical space is
-   left and scroll inside their own block when their content overflows, so
-   nothing is ever squashed to fit. */
+/* Card body: three stacked blocks at natural height; the column scrolls when
+   the total exceeds the viewport. */
 .dash-advisor-board {
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  overflow-y: auto; /* last resort: the whole board scrolls when too tight */
-  padding-right: 2px;
 }
 
 .dash-advisor-block {
@@ -3851,16 +3852,11 @@ button {
   border-radius: 10px;
 }
 
-/* Summary — sizes to its own content, never compressed or clipped. */
-.dash-advisor-block.block-brief {
-  flex: 0 0 auto;
-}
-
-/* Lists — share the remaining height and scroll within their own block. */
+/* Every block sizes to its own content, so no row is ever half-clipped. */
+.dash-advisor-block.block-brief,
 .dash-advisor-block.block-emails,
 .dash-advisor-block.block-schedule {
-  flex: 1 1 auto;
-  min-height: 88px;
+  flex: 0 0 auto;
 }
 
 .dash-advisor-block-head {
@@ -3892,9 +3888,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow-y: auto;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 .dash-advisor-done {
@@ -3957,9 +3952,8 @@ button {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow-y: auto;
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
 }
 
 .dash-advisor-chip {

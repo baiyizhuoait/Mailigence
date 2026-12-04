@@ -86,10 +86,25 @@ export function ChatPanel({ onOpenEmail }: ChatPanelProps) {
   const [error, setError] = useState<string | null>(null);
   const [lastQuestion, setLastQuestion] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
+  // The newest answer bubble — after streaming we pin its first line.
+  const answerRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep the newest message in view.
+  // While streaming, follow the bottom so the new text stays visible.
+  // Once the answer is complete, jump back to the *start* of that answer:
+  // landing on the pile of cited email cards at the end hides the reply itself,
+  // which is the part the user actually wants to read.
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
+    const list = listRef.current;
+    if (!list) return;
+    if (loading) {
+      list.scrollTop = list.scrollHeight;
+      return;
+    }
+    const answer = answerRef.current;
+    if (!answer) return;
+    const offset =
+      answer.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop = Math.max(0, list.scrollTop + offset - 8);
   }, [messages, loading]);
 
   const runChat = async (message: string, history: ChatMessage[]) => {
@@ -199,7 +214,15 @@ export function ChatPanel({ onOpenEmail }: ChatPanelProps) {
         {messages.map((m, i) => {
           const citedById = new Map(m.cited.map((c) => [c.id, c]));
           return (
-            <div key={i} className={`chat-msg ${m.role}`}>
+            <div
+              key={i}
+              className={`chat-msg ${m.role}`}
+              ref={
+                m.role === "assistant" && i === messages.length - 1
+                  ? answerRef
+                  : undefined
+              }
+            >
               <div>
                 {m.role === "assistant"
                   ? renderContent(m.content, citedById)

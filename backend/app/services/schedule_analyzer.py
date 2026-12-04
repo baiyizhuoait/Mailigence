@@ -223,37 +223,56 @@ def rank_candidates(
         scored.append((score, floor, email))
     scored.sort(key=lambda row: (row[0], _ts(row[2])), reverse=True)
 
-    # 3) budget with a soft diversity cap on the ranked head.
+    # 3) hard floor first: urgent mail (priority >= 85) and anything due today /
+    # tomorrow always makes the queue, even when the budget is already full of
+    # high-scoring routine mail. Only when there are more of those than the
+    # whole budget do the lowest-scored ones lose out.
     budget = cfg.max_emails
+    mandatory = [email for _, floor, email in scored if floor][:budget]
+    chosen: list[UnifiedEmail] = list(mandatory)
+    chosen_ids = {email.id for email in mandatory}
+
+    # Diversity: soft cap per mailbox / category on the remaining slots.
     bucket_cap = max(3, int(round(budget * _BUCKET_SHARE)))
     accounts_in_pool = len({e.account_id for _, _, e in scored})
     categories_in_pool = len({(e.category or "") for _, _, e in scored})
     account_cap = bucket_cap if accounts_in_pool > 1 else budget
     category_cap = bucket_cap if categories_in_pool > 1 else budget
 
-    chosen: list[UnifiedEmail] = []
     overflow: list[UnifiedEmail] = []
     per_account: dict[int, int] = {}
     per_category: dict[str, int] = {}
-    for _, floor, email in scored:
+    for email in chosen:
+        per_account[email.account_id] = per_account.get(email.account_id, 0) + 1
+        category = email.category or ""
+        per_category[category] = per_category.get(category, 0) + 1
+
+    for _, _, email in scored:
         if len(chosen) >= budget:
             break
+        if email.id in chosen_ids:
+            continue
         category = email.category or ""
-        if not floor and (
+        if (
             per_account.get(email.account_id, 0) >= account_cap
             or per_category.get(category, 0) >= category_cap
         ):
             overflow.append(email)
             continue
         chosen.append(email)
+        chosen_ids.add(email.id)
         per_account[email.account_id] = per_account.get(email.account_id, 0) + 1
         per_category[category] = per_category.get(category, 0) + 1
 
-    # 4) fill unused budget with the skipped tail (order still by score).
+    # 4) fill unused budget with the skipped tail, then restore score order.
+    # The top-up can put a higher-scored mail after a lower one, and the queue is
+    # read top-down by both the UI and the model, so it MUST stay monotonic.
     for email in overflow:
         if len(chosen) >= budget:
             break
         chosen.append(email)
+    score_of = {email.id: score for score, _, email in scored}
+    chosen.sort(key=lambda email: (score_of[email.id], _ts(email)), reverse=True)
     return chosen
 
 
