@@ -137,7 +137,8 @@ No real mailbox is needed for reviews or trials. With `DEMO_MODE=1` and a backen
 
 - All demo data is fictional; mailbox domains are `@demo.mailigence.local`, and no real server is ever contacted.
 - The ⟲ button in the dashboard header calls `POST /api/demo/reset` to restore the initial data.
-- In demo mode the "add mailbox / sync / import" endpoints return 403 — read-only, so no real credentials can be stored by accident.
+- In demo mode the "add mailbox / sync / import / send" endpoints return 403 — read-only, so no real credentials can be stored by accident. The only writable setting is the "AI advisor scope" (a filter, no credentials); ⟲ restores its default.
+- Demo data is re-seeded on backend start when the newest mail is older than ~20 hours, so an instance left running for days never shows an empty board under the default 3-day scope.
 - If the demo instance is public, also set `DEMO_ACCESS_TOKEN=<token>`: the first visit must carry `?token=<token>`, after which the browser keeps a 7-day cookie.
 - To let visitors try AI Q&A / AI reply drafts, set `AI_API_KEY` (keep `AI_ANALYSIS_MODE=auto`). The app rate-limits by `DEMO_AI_IP_HOURLY_LIMIT` (per visitor per hour, default 20) and `DEMO_AI_DAILY_LIMIT` (per instance per day, default 300); over the limit returns 429, so a public instance's key cannot be drained.
 

@@ -1050,7 +1050,7 @@ export function SettingsView() {
           <div className="settings-field-group">
             <span className="settings-hint">{t("settings.advisor.sub")}</span>
             {demoMode && (
-              <span className="settings-hint"> · {t("settings.advisor.demoReadonly")}</span>
+              <span className="settings-hint"> · {t("settings.advisor.demoShared")}</span>
             )}
           </div>
         </div>
@@ -1063,7 +1063,7 @@ export function SettingsView() {
         ) : (
           <>
             {/* Time window */}
-            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+            <div className="settings-row">
               <span className="settings-label">{t("settings.advisor.window")}</span>
               <div className="settings-field-group">
                 <div className="advisor-chips">
@@ -1072,7 +1072,6 @@ export function SettingsView() {
                       key={days}
                       className={`btn small ${advisor.window_days === days ? "primary-soft" : "ghost"}`}
                       onClick={() => setAdvisor({ ...advisor, window_days: days })}
-                      disabled={demoMode}
                     >
                       {t("settings.advisor.days", { n: days })}
                     </button>
@@ -1082,7 +1081,7 @@ export function SettingsView() {
             </div>
 
             {/* Scope */}
-            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+            <div className="settings-row">
               <span className="settings-label">{t("settings.advisor.scope")}</span>
               <div className="settings-field-group">
                 <div className="advisor-chips">
@@ -1091,7 +1090,6 @@ export function SettingsView() {
                       key={scope}
                       className={`btn small ${advisor.scope === scope ? "primary-soft" : "ghost"}`}
                       onClick={() => setAdvisor({ ...advisor, scope })}
-                      disabled={demoMode}
                     >
                       {t(`settings.advisor.scope.${scope}`)}
                     </button>
@@ -1104,14 +1102,13 @@ export function SettingsView() {
             </div>
 
             {/* Categories (empty = all) */}
-            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+            <div className="settings-row">
               <span className="settings-label">{t("settings.advisor.categories")}</span>
               <div className="settings-field-group">
                 <div className="advisor-chips">
                   <button
                     className={`btn small ${advisor.categories.length === 0 ? "primary-soft" : "ghost"}`}
                     onClick={() => setAdvisor({ ...advisor, categories: [] })}
-                    disabled={demoMode}
                   >
                     {t("settings.advisor.allCategories")}
                   </button>
@@ -1120,7 +1117,6 @@ export function SettingsView() {
                       key={c.name}
                       className={`btn small ${advisor.categories.includes(c.name) ? "primary-soft" : "ghost"}`}
                       onClick={() => toggleAdvisorCategory(c.name)}
-                      disabled={demoMode}
                     >
                       {c.label}
                     </button>
@@ -1130,14 +1126,13 @@ export function SettingsView() {
             </div>
 
             {/* Mailboxes (empty = all) */}
-            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+            <div className="settings-row">
               <span className="settings-label">{t("settings.advisor.accounts")}</span>
               <div className="settings-field-group">
                 <div className="advisor-chips">
                   <button
                     className={`btn small ${advisor.account_ids.length === 0 ? "primary-soft" : "ghost"}`}
                     onClick={() => setAdvisor({ ...advisor, account_ids: [] })}
-                    disabled={demoMode}
                   >
                     {t("settings.advisor.allAccounts")}
                   </button>
@@ -1146,7 +1141,6 @@ export function SettingsView() {
                       key={a.id}
                       className={`btn small ${advisor.account_ids.includes(a.id) ? "primary-soft" : "ghost"}`}
                       onClick={() => toggleAdvisorAccount(a.id)}
-                      disabled={demoMode}
                       title={a.email}
                     >
                       {a.email}
@@ -1157,7 +1151,7 @@ export function SettingsView() {
             </div>
 
             {/* Per-analysis budget */}
-            <div className={`settings-row${demoMode ? " disabled" : ""}`}>
+            <div className="settings-row">
               <span className="settings-label">{t("settings.advisor.maxEmails")}</span>
               <div className="settings-field-group">
                 <input
@@ -1174,7 +1168,6 @@ export function SettingsView() {
                       max_emails: Math.min(100, Math.max(5, Number(e.target.value) || 5)),
                     })
                   }
-                  disabled={demoMode}
                 />
                 <span className="settings-hint">{t("settings.advisor.maxEmailsHint")}</span>
               </div>
@@ -1186,7 +1179,7 @@ export function SettingsView() {
                 <button
                   className="btn primary"
                   onClick={saveAdvisor}
-                  disabled={advisorBusy || demoMode}
+                  disabled={advisorBusy}
                 >
                   {advisorBusy ? "…" : t("settings.advisor.save")}
                 </button>

@@ -39,7 +39,10 @@ from app.config import settings
 from app.database import SessionLocal, init_db
 from app.models.email_account import EmailAccount
 from app.services import http_client, mail_sync, reconcile_orphans
-from app.services.demo_data import seed_demo_data
+from app.services.demo_data import (
+    refresh_demo_data_if_stale,
+    reset_demo_advisor_scope,
+)
 from app.services.idle_manager import manager as idle_manager
 
 _log = logging.getLogger(__name__)
@@ -174,8 +177,12 @@ async def lifespan(app: FastAPI):
     async with SessionLocal() as db:
         await reconcile_orphans(db)
         if settings.demo_mode:
-            # Seeded once; the demo router's /reset endpoint re-seeds on demand.
-            created = await seed_demo_data(db)
+            # Visitors share one dataset: keep the seeded mail recent enough to
+            # stay inside the advisor's window (otherwise a week-old demo shows
+            # an empty board) and restore the default advisor scope.
+            created = await refresh_demo_data_if_stale(db)
+            await reset_demo_advisor_scope(db)
+            await db.commit()
             if created:
                 _log.info("Demo mode: seeded %s demo mailboxes", created)
         else:
@@ -239,6 +246,10 @@ _DEMO_BLOCKED_PREFIXES = (
     # the demo's own key and break AI chat for everyone else.
     "/api/settings",
 )
+# The advisor scope is a display filter (no credentials, no provider config):
+# letting visitors try it is exactly what the new settings section is for. The
+# demo reset (⟲) restores the default scope.
+_DEMO_WRITABLE_PREFIXES = ("/api/settings/advisor",)
 _DEMO_COOKIE = "mailigence_demo"
 
 # ---- demo AI budget ---------------------------------------------------------
@@ -253,9 +264,13 @@ _DEMO_AI_DAILY: dict[str, object] = {"day": "", "count": 0}
 
 def _demo_is_ai_request(request: Request) -> bool:
     """Only the endpoints that actually spend model tokens."""
+    path = request.url.path
+    # Saving the advisor scope forces a brief re-analysis on the next poll, so it
+    # draws from the same budget even though the save itself is a PUT.
+    if path == "/api/settings/advisor":
+        return request.method == "PUT"
     if request.method != "POST":
         return False
-    path = request.url.path
     if path.startswith("/api/chat"):
         return True
     if path == "/api/ai/memories":
@@ -350,7 +365,10 @@ async def demo_guard(request: Request, call_next):
         issue_cookie = bool(request.query_params.get("token"))
 
     if request.method in {"POST", "PUT", "PATCH", "DELETE"} and (
-        request.url.path.startswith(_DEMO_BLOCKED_PREFIXES)
+        (
+            request.url.path.startswith(_DEMO_BLOCKED_PREFIXES)
+            and not request.url.path.startswith(_DEMO_WRITABLE_PREFIXES)
+        )
         # Sending a reply would hit a non-existent SMTP server; refuse it with a
         # clear reason instead of surfacing a confusing 502.
         or (

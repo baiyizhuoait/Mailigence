@@ -23,15 +23,21 @@ from __future__ import annotations
 import html as html_lib
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.app_setting import AppSetting
 from app.models.email import MailDirection, UnifiedEmail
 from app.models.email_account import AuthType, EmailAccount, SyncStatus
 from app.models.email_category import EmailCategory
 
 DEMO_IMAP_SERVER = "demo.invalid"
 DEMO_DOMAIN = "demo.mailigence.local"
+
+# Re-seed the public demo once its newest mail is this old. Below the 1-day
+# line on purpose: the seeded data spans "today .. 6 days ago", and the advisor
+# default window is 3 days.
+DEMO_STALE_AFTER_HOURS = 20
 
 # name -> display label. Labels are Chinese because the demo audience is the
 # Chinese market (QQ / 163 users); ``name`` is the stable key stored on mail.
@@ -298,5 +304,44 @@ async def reset_demo_data(db: AsyncSession) -> int:
             delete(UnifiedEmail).where(UnifiedEmail.account_id == account.id)
         )
         await db.delete(account)
+    # The advisor scope is part of what a reset restores: visitors share one
+    # instance, and the next visitor should not inherit a 1-day / one-category
+    # filter that makes the board look empty.
+    await reset_demo_advisor_scope(db)
     await db.commit()
     return await seed_demo_data(db)
+
+
+async def reset_demo_advisor_scope(db: AsyncSession) -> None:
+    """Put the shared demo back on the default advisor scope."""
+    row = await db.get(AppSetting, 1)
+    if row is None or not (row.advisor_config or ""):
+        return
+    row.advisor_config = ""
+    row.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+
+
+async def refresh_demo_data_if_stale(db: AsyncSession) -> int:
+    """Re-seed the demo when its newest mail is about to fall out of the window.
+
+    The seeded mail claims to be from "the last few days". A long-running public
+    instance would eventually show an empty dashboard (the default advisor
+    scope only looks at the last 3 days), so startup rolls the dataset forward.
+    """
+    accounts = await _demo_accounts(db)
+    if not accounts:
+        return await seed_demo_data(db)
+
+    newest = (
+        await db.execute(
+            select(func.max(UnifiedEmail.received_at)).where(
+                UnifiedEmail.account_id.in_([account.id for account in accounts])
+            )
+        )
+    ).scalar_one()
+    if newest is not None:
+        age = datetime.now(timezone.utc) - newest
+        if age < timedelta(hours=DEMO_STALE_AFTER_HOURS):
+            return 0
+    return await reset_demo_data(db)

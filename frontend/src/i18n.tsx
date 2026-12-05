@@ -214,7 +214,8 @@ const zh: Dict = {
   "settings.advisor.save": "保存关注范围",
   "settings.advisor.saved": "已保存，正在重新分析…",
   "settings.advisor.saveFailed": "保存失败：",
-  "settings.advisor.demoReadonly": "演示环境只读，无法修改",
+  "settings.advisor.demoShared":
+    "演示实例由所有访客共享，修改会立即生效；点仪表盘右上角 ⟲ 可恢复默认范围。",
   "settings.advisor.reset": "恢复默认",
   // AI provider profiles（多配置并存）
   "settings.profile.title": "AI 配置管理",
@@ -820,7 +821,8 @@ const en: Dict = {
   "settings.advisor.save": "Save scope",
   "settings.advisor.saved": "Saved — re-analyzing…",
   "settings.advisor.saveFailed": "Save failed: ",
-  "settings.advisor.demoReadonly": "Read-only in the demo environment",
+  "settings.advisor.demoShared":
+    "Shared demo: your change applies to every visitor. Use ⟲ in the dashboard header to restore the default scope.",
   "settings.advisor.reset": "Reset to default",
   // AI provider profiles (multi-config)
   "settings.profile.title": "AI Configs",

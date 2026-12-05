@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.services.demo_data import reset_demo_data
+from app.services.schedule_analyzer import invalidate_cache
 
 router = APIRouter(prefix="/api/demo", tags=["demo"])
 
@@ -27,4 +28,6 @@ async def demo_reset(db: AsyncSession = Depends(get_db)) -> dict:
     if not settings.demo_mode:
         raise HTTPException(status_code=404, detail="Demo mode is not enabled")
     accounts = await reset_demo_data(db)
+    # The cached brief references mail rows that just got replaced.
+    invalidate_cache()
     return {"reset": True, "accounts": accounts}
