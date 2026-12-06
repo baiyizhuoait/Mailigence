@@ -38,6 +38,8 @@ Thumbs.db
 
 # ---- Misc ----
 *.log
+# Portable package staging area (see packaging/build-portable.ps1)
+/build/
 # Full-resolution source video; the repo ships the compressed 720p cut
 /mailigence_demo_5min.mp4
 /mailigence_demo_5min_en.mp4

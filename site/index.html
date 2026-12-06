@@ -258,7 +258,7 @@
     <nav class="nav" aria-label="Primary">
       <a href="#features" data-i18n="nav.features">Features</a>
       <a href="#demo" data-i18n="nav.demo">Demo</a>
-      <a href="#self-host" data-i18n="nav.host">Self-host</a>
+      <a href="#download" data-i18n="nav.download">Download</a>
       <a href="#faq" data-i18n="nav.faq">FAQ</a>
     </nav>
     <div class="top-act">
@@ -277,10 +277,10 @@
         <h1 data-i18n-html="hero.h1">Every mailbox.<br>One <em>quiet</em> morning.</h1>
         <p class="lede" data-i18n-html="hero.lede">Mailigence pulls Gmail, Outlook, QQ and 163 into a single dashboard, then lets AI sort them, score what matters, pull out your schedule and draft the reply. It runs on <strong>your own machine</strong> — your mail and credentials never leave it.</p>
         <div class="cta-row">
-          <a class="btn" href="https://demo.mailigence.online/?token=5i4ysao0f7kv2b9utepgmj1l" data-i18n="cta.demo">Live demo</a>
-          <a class="btn btn-ghost" href="https://github.com/baiyizhuoait/Mailigence" rel="noopener" data-i18n="cta.gh">Self-host it →</a>
+          <a class="btn" href="/download/Mailigence-win64.zip" data-i18n="cta.win">Download for Windows</a>
+          <a class="btn btn-ghost" href="https://demo.mailigence.online/?token=5i4ysao0f7kv2b9utepgmj1l" data-i18n="cta.demo">Live demo</a>
         </div>
-        <div class="meta" data-i18n="hero.meta">67 demo emails · 4 mailboxes · no signup</div>
+        <div class="meta" data-i18n="hero.meta">Windows 10/11 · one zip · no install, no terminal</div>
       </div>
       <div class="shot">
         <img id="shot-hero"
@@ -312,7 +312,7 @@
       <div class="step">
         <span class="n">04</span>
         <h3 data-i18n="step4.t">Own it</h3>
-        <p data-i18n="step4.b">Docker + PostgreSQL on your own box. Credentials encrypted at rest.</p>
+        <p data-i18n="step4.b">One download. Database included. Credentials encrypted at rest, on your own disk.</p>
       </div>
     </div>
   </section>
@@ -425,11 +425,39 @@
     </div>
   </section>
 
+  <section class="host" id="download">
+    <div class="wrap host-grid">
+      <div>
+        <h2 data-i18n="dl.h">Download it. Double-click it. That is the whole setup.</h2>
+        <p data-i18n="dl.b">The zip carries its own database and runtime: no Docker, no Python, no terminal, no admin rights. Extract it, double-click <code style="font-family:var(--mono);font-size:.92em;color:var(--text)">Mailigence.exe</code>, and the browser opens by itself.</p>
+        <ul class="facts">
+          <li><span class="k" data-i18n="dl.k1">VERSION</span><span class="v">0.2.0 · Windows 10/11 (64-bit)</span></li>
+          <li><span class="k" data-i18n="dl.k2">SIZE</span><span class="v" data-i18n="dl.size">~75 MB · one zip</span></li>
+          <li><span class="k" data-i18n="dl.k3">YOUR MAIL</span><span class="v" data-i18n="dl.v3">Stays in your own user folder</span></li>
+        </ul>
+        <div class="cta-row">
+          <a class="btn" href="/download/Mailigence-win64.zip" data-i18n="cta.win">Download for Windows</a>
+          <a class="btn btn-ghost" href="#self-host" data-i18n="cta.other">Docker / source instead</a>
+        </div>
+        <p class="note" data-i18n-html="dl.note">The build is not code-signed, so the first launch may show <strong>“Windows protected your PC”</strong>. Click <strong>More info → Run anyway</strong>; it happens once.</p>
+      </div>
+      <div class="terminal">
+        <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span style="margin-left:8px">Mailigence 0.2.0</span></div>
+        <div class="term-body" style="line-height:2.15">
+          <div><span class="p">1</span> <span class="cmd" data-i18n="dl.s1">Download Mailigence-win64.zip</span></div>
+          <div><span class="p">2</span> <span class="cmd" data-i18n="dl.s2">Unzip it anywhere, e.g. D:\Mailigence</span></div>
+          <div><span class="p">3</span> <span class="cmd" data-i18n="dl.s3">Double-click Mailigence.exe</span></div>
+          <div style="margin-top:10px"><span class="c" data-i18n="dl.s4"># the browser opens on its own — that's all</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="host" id="self-host">
     <div class="wrap host-grid">
       <div>
-        <h2 data-i18n="host.h">Three commands, and it's yours.</h2>
-        <p data-i18n="host.b">Docker 24+ is the only requirement — no Python, Node or PostgreSQL to install. On Windows without Docker, double-click <code style="font-family:var(--mono);font-size:.92em;color:var(--text)">start.bat</code>.</p>
+        <h2 data-i18n="host.h">Prefer the long way? Docker, source, your own server.</h2>
+        <p data-i18n="host.b">On macOS, Linux or a NAS, Docker 24+ is the only requirement — no Python, Node or PostgreSQL to install by hand. The source lives on GitHub, which is unreachable from some networks; the Windows download above exists for exactly that reason.</p>
         <p class="note" data-i18n="host.note">Just want a look? Set <code style="font-family:var(--mono);font-size:.95em">DEMO_MODE=1</code> for four fictional mailboxes and ~70 classified emails — no account needed.</p>
       </div>
       <div class="terminal">
@@ -464,14 +492,25 @@
         <summary data-i18n="faq4.q">Can I connect my own mailbox to the demo?</summary>
         <p data-i18n="faq4.a">No. The public demo is read-only with fictional data, so no visitor's credentials ever land on someone else's server. Self-host to connect a real mailbox — it takes three commands.</p>
       </details>
+      <details>
+        <summary data-i18n="faq5.q">Do I need Docker, Python or a terminal for the Windows version?</summary>
+        <p data-i18n="faq5.a">No. The zip ships PostgreSQL and Python inside it and starts both for you. Download, extract, double-click Mailigence.exe — that is the entire installation.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq6.q">Windows says it protected my PC. Is something wrong?</summary>
+        <p data-i18n="faq6.a">No — the build simply has no paid code-signing certificate. Click “More info”, then “Run anyway”; it only happens on the first launch. Everything else comes from official sources: PostgreSQL, the Python runtime, and the app's own MIT-licensed code.</p>
+      </details>
     </div>
   </section>
 
   <section class="close">
     <div class="wrap">
       <h2 data-i18n="close.h">Take back the first hour of your day.</h2>
-      <p data-i18n="close.b">Open the demo, or run it on your own machine in five minutes.</p>
-      <a class="btn" href="https://demo.mailigence.online/?token=5i4ysao0f7kv2b9utepgmj1l" data-i18n="cta.demo">Live demo</a>
+      <p data-i18n="close.b">Download it for Windows, or look around the demo first.</p>
+      <div class="cta-row" style="justify-content:center">
+        <a class="btn" href="/download/Mailigence-win64.zip" data-i18n="cta.win">Download for Windows</a>
+        <a class="btn btn-ghost" href="https://demo.mailigence.online/?token=5i4ysao0f7kv2b9utepgmj1l" data-i18n="cta.demo">Live demo</a>
+      </div>
     </div>
   </section>
 </main>
@@ -495,14 +534,15 @@
       "skip": "跳到正文",
       "nav.features": "功能",
       "nav.demo": "演示",
-      "nav.host": "部署",
+      "nav.download": "下载",
       "nav.faq": "常见问题",
       "cta.demo": "打开在线演示",
-      "cta.gh": "自行部署 →",
+      "cta.win": "下载 Windows 版",
+      "cta.other": "改用 Docker / 源码",
       "hero.eyebrow": "自托管 · 开源 · MIT",
       "hero.h1": "所有邮箱，<br>一个<em>安静的</em>早晨。",
       "hero.lede": "Mailigence 把 Gmail、Outlook、QQ、163 收进同一个看板，再由 AI 分类、打分、提取日程、起草回复。它跑在<strong>你自己的机器</strong>上——邮件和授权码都不出本机。",
-      "hero.meta": "67 封演示邮件 · 4 个邮箱 · 无需注册",
+      "hero.meta": "Windows 10/11 · 一个压缩包 · 免安装、免命令行",
       "step1.t": "连接",
       "step1.b": "Gmail、Outlook、QQ、163，或任何 IMAP 邮箱。授权码与 OAuth2 都支持。",
       "step2.t": "分类",
@@ -510,7 +550,7 @@
       "step3.t": "处理",
       "step3.b": "优先级队列、AI 每日简报、自动日程——只留今天真正要你处理的。",
       "step4.t": "掌控",
-      "step4.b": "Docker + PostgreSQL 跑在自己的机器上，凭据落盘即加密。",
+      "step4.b": "一个压缩包，数据库自带；凭据加密后只存在你自己的硬盘上。",
       "feat1.h": "你打开之前，它已经读完了收件箱。",
       "feat1.b": "每封邮件落地的那一刻就被分类、打分、给出动作——包括广告，它们会自己离开。",
       "feat1.k1": "每日简报",
@@ -539,8 +579,20 @@
       "priv2.b": "没有统计 SDK，不需要注册账号，不向外上报。唯一的出站流量是你配置的 IMAP 和 AI 接口。",
       "priv3.t": "任何模型，或者不用模型",
       "priv3.b": "可以接 DeepSeek、任意 OpenAI 兼容接口，或本地 Ollama / LM Studio；纯规则模式完全不需要 Key。",
-      "host.h": "三条命令，它就属于你了。",
-      "host.b": "只需要 Docker 24+，不用装 Python、Node 或 PostgreSQL。Windows 上不想用 Docker，双击 start.bat 即可。",
+      "dl.h": "下载，双击，就完事了。",
+      "dl.b": "压缩包里自带数据库和运行环境：不用装 Docker、不用装 Python、不用开命令行，也不需要管理员权限。解压后双击 Mailigence.exe，浏览器会自己打开。",
+      "dl.k1": "版本",
+      "dl.k2": "体积",
+      "dl.size": "约 75 MB · 一个压缩包",
+      "dl.k3": "你的邮件",
+      "dl.v3": "只存在你自己的用户目录里",
+      "dl.note": "这个版本没有购买代码签名证书，首次启动时 Windows 可能提示<strong>“Windows 已保护你的电脑”</strong>：点<strong>「更多信息」→「仍要运行」</strong>即可，只会出现这一次。",
+      "dl.s1": "下载 Mailigence-win64.zip",
+      "dl.s2": "解压到任意文件夹，例如 D:\\Mailigence",
+      "dl.s3": "双击 Mailigence.exe",
+      "dl.s4": "# 浏览器自动打开，没有别的步骤了",
+      "host.h": "想走长路？Docker、源码、自己的服务器。",
+      "host.b": "在 macOS、Linux 或 NAS 上，只需要 Docker 24+，不用手动装 Python、Node 或 PostgreSQL。源代码托管在 GitHub 上——部分网络访问不了，上面的 Windows 版就是为这种情况准备的。",
       "host.note": "只想看看？设置 DEMO_MODE=1，自带 4 个虚构邮箱和约 70 封已分类邮件，不需要任何真实账号。",
       "faq.h": "真实会被问到的问题",
       "faq1.q": "一定要配 AI Key 吗？",
@@ -551,8 +603,12 @@
       "faq3.a": "存在你自己机器上的 PostgreSQL 里。只有你配置的 AI 请求会离开本机，而且可以换成完全本地的模型。",
       "faq4.q": "能在演示里连我自己的邮箱吗？",
       "faq4.a": "不能。公开演示是只读的虚构数据，避免任何人的凭据落到别人的服务器上。想接真实邮箱请自行部署，三条命令即可。",
+      "faq5.q": "Windows 版需要装 Docker、Python 或命令行吗？",
+      "faq5.a": "都不需要。压缩包里自带 PostgreSQL 和 Python，启动器会帮你把它们拉起来。下载、解压、双击 Mailigence.exe，安装就结束了。",
+      "faq6.q": "Windows 提示“已保护你的电脑”，是不是有毒？",
+      "faq6.a": "不是。这个版本没有购买代码签名证书，所以 SmartScreen 会拦一下：点「更多信息」再点「仍要运行」，只有第一次会出现。包里的 PostgreSQL、Python 都是官方发布版本，应用本身是 MIT 开源代码。",
       "close.h": "把清晨的第一个小时拿回来。",
-      "close.b": "打开演示，或者在自己的机器上五分钟跑起来。",
+      "close.b": "直接下载 Windows 版，或者先看看在线演示。",
       "foot.copy": "Mailigence — MIT 协议 · FastAPI + React + PostgreSQL",
       "foot.zh": "中文说明"
     }

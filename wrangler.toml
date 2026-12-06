@@ -1,8 +1,13 @@
-# Cloudflare Workers static hosting for the marketing landing page.
-# The application itself is self-hosted (Docker / start.bat); this Worker only
-# serves ./site, so the project page is reachable at mailigence.online.
+# Cloudflare Workers entry point for mailigence.online.
+#
+# The worker (worker/index.js) serves the static landing page from ./site and
+# also proxies /download/<file> to the newest GitHub Release asset, so visitors
+# who cannot reach GitHub still download straight from our own domain.
+# Deploy with:  npx wrangler deploy
 name = "mailigence"
+main = "worker/index.js"
 compatibility_date = "2025-06-01"
 
 [assets]
 directory = "./site"
+binding = "ASSETS"
