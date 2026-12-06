@@ -7,14 +7,17 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 import traceback
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
 
 from app.api import (
@@ -450,3 +453,43 @@ app.include_router(memories.router)
 app.include_router(search.router)
 app.include_router(chat.router)
 app.include_router(system.router)
+
+
+# ---- bundled frontend -------------------------------------------------------
+# The portable Windows build ships the compiled SPA in ``web/`` beside the
+# backend and serves UI + API from one process, so the user has one window and
+# one URL to think about. A source checkout gets the same behaviour from
+# ``frontend/dist`` after ``npm run build``. When neither exists (API-only dev,
+# with Vite on :5173) nothing is mounted and routing is unchanged.
+def _resolve_web_dir() -> Path | None:
+    candidates: list[Path] = []
+    override = os.getenv("WEB_DIR", "").strip()
+    if override:
+        candidates.append(Path(override))
+    root = Path(__file__).resolve().parents[2]
+    candidates.append(root / "web")
+    candidates.append(root / "frontend" / "dist")
+    for candidate in candidates:
+        if (candidate / "index.html").is_file():
+            return candidate.resolve()
+    return None
+
+
+_web_dir = _resolve_web_dir()
+if _web_dir is not None:
+    _assets_dir = _web_dir / "assets"
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=_assets_dir), name="assets")
+
+    # Must stay last: this catch-all only sees paths no API route claimed.
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa(full_path: str):
+        # An unknown /api/* path has to stay a JSON 404 — answering index.html
+        # would make a typo'd endpoint look like a successful HTML response.
+        if full_path.startswith("api/"):
+            return JSONResponse({"detail": "Not Found"}, status_code=404)
+        candidate = (_web_dir / full_path).resolve()
+        if candidate.is_file() and candidate.is_relative_to(_web_dir):
+            return FileResponse(candidate)
+        # Anything else is a client-side route: hand it to the SPA.
+        return FileResponse(_web_dir / "index.html")

@@ -18,10 +18,19 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import sys
 
 
 def main() -> None:
+    # The portable Windows build ships an *embedded* Python, whose `._pth`
+    # resolves every entry relative to the interpreter — so this script's own
+    # folder never reaches sys.path and `import app` fails. Adding it is a no-op
+    # in a normal venv, where it is already sys.path[0].
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
