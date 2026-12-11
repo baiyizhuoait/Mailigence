@@ -22,6 +22,11 @@ import type {
 } from "../types";
 import { SystemStatusPanel } from "./SystemStatusPanel";
 
+/** Look-back presets for the advisor; any other value is user-supplied. */
+const ADVISOR_WINDOW_PRESETS = [1, 3, 7];
+/** The backend rejects anything outside 1..30 (see app/api/settings.py). */
+const ADVISOR_WINDOW_MAX = 30;
+
 /** True when the base_url points at a local inference server (probe-able). */
 function isLocalBaseUrl(url: string): boolean {
   const u = (url || "").toLowerCase();
@@ -128,6 +133,10 @@ export function SettingsView() {
   const [advisor, setAdvisor] = useState<AdvisorConfigState | null>(null);
   const [advisorBusy, setAdvisorBusy] = useState(false);
   const [advisorMsg, setAdvisorMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Inline "type your own number of days" editor next to the 1/3/7 presets.
+  const [customDaysOpen, setCustomDaysOpen] = useState(false);
+  const [customDays, setCustomDays] = useState("");
+  const [customDaysInvalid, setCustomDaysInvalid] = useState(false);
   // Demo instances are read-only (the backend rejects writes under /api/settings).
   const [demoMode, setDemoMode] = useState(false);
 
@@ -200,6 +209,24 @@ export function SettingsView() {
       .then((s) => setDemoMode(s.demo_mode))
       .catch(() => setDemoMode(false));
   }, [loadAdvisor]);
+
+  function openCustomDays() {
+    setCustomDays(String(advisor?.window_days ?? ""));
+    setCustomDaysInvalid(false);
+    setCustomDaysOpen(true);
+  }
+
+  function applyCustomDays() {
+    if (!advisor) return;
+    const days = Number(customDays);
+    if (!Number.isInteger(days) || days < 1 || days > ADVISOR_WINDOW_MAX) {
+      setCustomDaysInvalid(true);
+      return;
+    }
+    setAdvisor({ ...advisor, window_days: days });
+    setCustomDaysOpen(false);
+    setCustomDaysInvalid(false);
+  }
 
   async function saveAdvisor() {
     if (!advisor) return;
@@ -1067,7 +1094,7 @@ export function SettingsView() {
               <span className="settings-label">{t("settings.advisor.window")}</span>
               <div className="settings-field-group">
                 <div className="advisor-chips">
-                  {[1, 3, 7].map((days) => (
+                  {ADVISOR_WINDOW_PRESETS.map((days) => (
                     <button
                       key={days}
                       className={`btn small ${advisor.window_days === days ? "primary-soft" : "ghost"}`}
@@ -1076,7 +1103,50 @@ export function SettingsView() {
                       {t("settings.advisor.days", { n: days })}
                     </button>
                   ))}
+                  {customDaysOpen ? (
+                    <span className="advisor-days-custom">
+                      <input
+                        className="settings-input mono"
+                        type="number"
+                        min={1}
+                        max={ADVISOR_WINDOW_MAX}
+                        step={1}
+                        style={{ width: 76 }}
+                        autoFocus
+                        aria-invalid={customDaysInvalid}
+                        value={customDays}
+                        placeholder={t("settings.advisor.days.customPlaceholder")}
+                        onChange={(e) => {
+                          setCustomDays(e.target.value);
+                          setCustomDaysInvalid(false);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") applyCustomDays();
+                          if (e.key === "Escape") setCustomDaysOpen(false);
+                        }}
+                      />
+                      <button className="btn small primary-soft" onClick={applyCustomDays}>
+                        {t("action.confirm")}
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      className={`btn small ${
+                        ADVISOR_WINDOW_PRESETS.includes(advisor.window_days) ? "ghost" : "primary-soft"
+                      }`}
+                      onClick={openCustomDays}
+                    >
+                      {ADVISOR_WINDOW_PRESETS.includes(advisor.window_days)
+                        ? t("settings.advisor.days.custom")
+                        : t("settings.advisor.days", { n: advisor.window_days })}
+                    </button>
+                  )}
                 </div>
+                {customDaysInvalid && (
+                  <span className="settings-hint settings-hint-error">
+                    {t("settings.advisor.days.customInvalid")}
+                  </span>
+                )}
               </div>
             </div>
 

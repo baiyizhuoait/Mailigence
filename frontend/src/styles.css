@@ -2997,6 +2997,17 @@ button {
   white-space: nowrap;
 }
 
+/* Custom day count opened from the last chip in the time-window row */
+.advisor-days-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-hint-error {
+  color: var(--error);
+}
+
 /* Category management */
 
 .cat-add-group {
